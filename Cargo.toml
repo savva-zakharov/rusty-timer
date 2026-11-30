@@ -1,0 +1,52 @@
+[package]
+name = "rusty-timer"
+version = "0.1.0"
+edition = "2021"
+description = "Dark-room timer, stopwatch and triple timer"
+
+[dependencies]
+macroquad = { version = "0.4", features = ["audio"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+
+# Android APK (built by `cargo quad-apk`, see .github/workflows/release.yml).
+# The APK's asset folder is `android/apk-assets/`, which the workflow fills
+# with a copy of `assets/` inside an `assets/` folder, so the app finds its
+# files at `assets/...` just as on desktop and the web.
+[package.metadata.android]
+# cargo-quad-apk loads the native library named after the last part of the
+# package name, so it must end in the binary's name (librusty-timer.so).
+# Android's app id turns the hyphen into an underscore: ...rusty_timer.
+package_name = "io.github.savvazakharov.rusty-timer"
+label = "Rusty Timer"
+assets = "android/apk-assets"
+# Launcher icon: android/res/mipmap-*/ic_launcher.png, made from
+# assets/icon.png by android/icons.py.
+res = "android/res"
+icon = "@mipmap/ic_launcher"
+fullscreen = true
+android_version = 36
+target_sdk_version = 36
+min_sdk_version = 21
+# The workflow sets these from the tag and run number, so updates install.
+version_code = 1
+version_name = "0.0.0"
+build_targets = ["armv7-linux-androideabi", "aarch64-linux-android", "x86_64-linux-android"]
+
+[package.metadata.android.activity_attributes]
+# Portrait first, but turning the phone (with rotation unlocked) switches to
+# the landscape layout.
+"android:screenOrientation" = "fullUser"
+# Required for the launcher activity when targeting Android 12 (SDK 31) or later.
+"android:exported" = "true"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = true
+strip = true
