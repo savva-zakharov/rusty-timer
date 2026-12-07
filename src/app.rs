@@ -138,7 +138,7 @@ const PRESETS: [(&str, u32); 8] =
     [("1M", 60), ("2M", 120), ("3M", 180), ("5M", 300), ("10M", 600), ("15M", 900), ("30M", 1800), ("1H", 3600)];
 
 /// Pixels of drag per step when spinning a digit.
-const SPIN_PX: f32 = 8.0;
+const SPIN_PX: f32 = 32.0;
 
 /// A digit being dragged: which countdown, the digit's step in seconds, where
 /// the drag started (framebuffer y) and how many steps it has made so far.
@@ -663,7 +663,7 @@ impl App {
                 let running = c.clock.is_running();
                 let msg = if running {
                     let verb = if was_idle { "STARTED" } else { "RESUMED" };
-                    format!("{name} {verb} {}", format_hms(c.duration_secs, false))
+                    format!("{name} {verb} {}", format_hms(c.duration_secs, true))
                 } else {
                     format!("{name} STOPPED AT {}", c.display_text())
                 };
@@ -679,7 +679,7 @@ impl App {
                 let c = self.countdown(w);
                 c.clock.reset();
                 c.rung = None;
-                let len = format_hms(c.duration_secs, false);
+                let len = format_hms(c.duration_secs, true);
                 self.say(format!("{name} RESET TO {len}"));
                 self.play(|s| &s.escapes);
             }
@@ -702,7 +702,7 @@ impl App {
             }
             Action::Done => {
                 if let Some(i) = self.dialog.take() {
-                    let len = format_hms(self.tri[i].duration_secs, false);
+                    let len = format_hms(self.tri[i].duration_secs, true);
                     self.say(format!("TIMER {} SET TO {len}", i + 1));
                 }
                 self.play(|s| &s.escapes);
@@ -900,7 +900,7 @@ impl App {
     }
 
     /// A countdown's digits in `rect`. While it's reset, they show its length
-    /// as `H:MM:SS` with an arrow (`ah` tall) above and below each digit, and
+    /// as `HH:MM:SS` with an arrow (`ah` tall) above and below each digit, and
     /// the digits can be dragged; otherwise they show the time left. With
     /// `status`, a line under them says what to do or what was set.
     fn countdown_display(&self, v: &mut View, (x, y, w, h): Rect, which: Which, ah: i32, status: bool) {
@@ -913,7 +913,7 @@ impl App {
         if !c.is_idle() {
             let text = c.display_text();
             if status {
-                self.display(v, (x, y, w, h), &text, ink, &format!("SET {}", format_hms(c.duration_secs, false)));
+                self.display(v, (x, y, w, h), &text, ink, &format!("SET {}", format_hms(c.duration_secs, true)));
             } else {
                 v.els.push(El::Digits((x, y, w, h), text, ink));
             }
@@ -930,7 +930,7 @@ impl App {
         }
     }
 
-    /// `text` (`H:MM:SS`) in `rect`, with an up and a down arrow round every
+    /// `text` (`HH:MM:SS`) in `rect`, with an up and a down arrow round every
     /// digit, worth that digit's place (an hour, ten minutes, a minute, ten
     /// seconds, a second). Pressing a digit and dragging it up or down
     /// spins it, a step every few pixels.
@@ -1045,7 +1045,7 @@ impl App {
         for (i, &(px, py, pw, ph)) in panels.iter().enumerate() {
             let t = &self.tri[i];
             // Header: the timer's name and length.
-            let set = format!("SET {}", format_hms(t.duration_secs, false));
+            let set = format!("SET {}", format_hms(t.duration_secs, true));
             v.text(px + 2, py, format!("TIMER {}", i + 1), DK);
             v.text(px + pw - text_w(&set, 1) - 2, py, set, DIM);
             let cw = cell_chars(pw, 3).min(8);
@@ -1383,7 +1383,7 @@ mod tests {
     #[test]
     fn every_digit_has_an_up_and_a_down_arrow_while_reset() {
         let mut a = app(SHORT, LONG);
-        assert_eq!(arrows(&a, Which::Main), [3600, -3600, 600, -600, 60, -60, 10, -10, 1, -1]);
+        assert_eq!(arrows(&a, Which::Main), [36000, -36000, 3600, -3600, 600, -600, 60, -60, 10, -10, 1, -1]);
         a.run(Action::Adjust(Which::Main, 10));
         assert_eq!(a.timer.duration_secs, 310);
         a.run(Action::Adjust(Which::Main, -3600));
@@ -1396,10 +1396,10 @@ mod tests {
 
         a.screen = Screen::Triple;
         for i in 0..3 {
-            assert_eq!(arrows(&a, Which::Tri(i)).len(), 10, "timer {} sets inline", i + 1);
+            assert_eq!(arrows(&a, Which::Tri(i)).len(), 12, "timer {} sets inline", i + 1);
         }
         a.dialog = Some(1);
-        assert_eq!(arrows(&a, Which::Tri(1)).len(), 10, "and in its SET dialog");
+        assert_eq!(arrows(&a, Which::Tri(1)).len(), 12, "and in its SET dialog");
     }
 
     #[test]
@@ -1423,3 +1423,5 @@ mod tests {
         assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);
     }
 }
+
+

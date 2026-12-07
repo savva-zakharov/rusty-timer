@@ -99,37 +99,39 @@ impl Countdown {
         self.duration_secs = (self.duration_secs as i64 + delta_secs).clamp(0, MAX_SECS as i64) as u64;
     }
 
-    /// The length as it's shown while being set: always `H:MM:SS`, so every
-    /// place from hours to seconds has a digit to adjust.
+    /// The length as it's shown while being set: always `HH:MM:SS`, so every
+    /// place from hours to seconds has a digit to adjust (the tens hour step is 10 hours,
+    /// but it stays zero since the timer can never exceed 9 hours).
     pub fn edit_text(&self) -> String {
         format_hms(self.duration_secs, true)
     }
 
-    /// Text for the big display, e.g. `05:00`, `1:05:00`, or `-00:12` in overtime.
+    /// Text for the big display, e.g. `00:05:00`, `01:05:00`, or `-00:00:00` in overtime.
     pub fn display_text(&self) -> String {
         let rem = self.remaining_ms();
+        // Always show hours, so the display is always six digits (00:00:00).
         if rem > 0 {
             // Round up so a freshly started 5:00 timer shows 5:00, not 4:59.
-            format_hms((rem as u64).div_ceil(1000), self.duration_secs >= 3600)
+            format_hms((rem as u64).div_ceil(1000), true)
         } else {
             let over = (-rem) as u64 / 1000;
-            format!("-{}", format_hms(over, over >= 3600))
+            format!("-{}", format_hms(over, true))
         }
     }
 }
 
-pub const MAX_SECS: u64 = 9 * 3600 + 59 * 60 + 59;
+pub const MAX_SECS: u64 = 99 * 3600 + 59 * 60 + 59;
 
-/// How many seconds one step of each character of `H:MM:SS` is worth
-/// (None for the colons).
-pub const EDIT_STEPS: [Option<i64>; 7] = [Some(3600), None, Some(600), Some(60), None, Some(10), Some(1)];
+/// How many seconds one step of each character of `HH:MM:SS` is worth
+/// (None for the colons; the tens hour step is 10 hours).
+pub const EDIT_STEPS: [Option<i64>; 8] = [Some(36000), Some(3600), None, Some(600), Some(60), None, Some(10), Some(1)];
 
 pub fn format_hms(total_secs: u64, show_hours: bool) -> String {
     let h = total_secs / 3600;
     let m = (total_secs / 60) % 60;
     let s = total_secs % 60;
     if show_hours || h > 0 {
-        format!("{h}:{m:02}:{s:02}")
+        format!("{h:02}:{m:02}:{s:02}")
     } else {
         format!("{m:02}:{s:02}")
     }
@@ -176,7 +178,7 @@ mod tests {
     #[test]
     fn formats() {
         assert_eq!(format_hms(300, false), "05:00");
-        assert_eq!(format_hms(3661, false), "1:01:01");
+        assert_eq!(format_hms(3661, false), "01:01:01");
         assert_eq!(format_stopwatch(Duration::from_millis(61_234)), "01:01.23");
         assert_eq!(format_stopwatch(Duration::from_millis(3_661_250)), "1:01:01.2");
     }
@@ -184,14 +186,18 @@ mod tests {
     #[test]
     fn countdown_display() {
         let t = Countdown::new(300);
-        assert_eq!(t.display_text(), "05:00");
+        assert_eq!(t.display_text(), "00:05:00");
         assert!(t.is_idle());
-        assert_eq!(t.edit_text(), "0:05:00");
+        assert_eq!(t.edit_text(), "00:05:00");
         let mut t = Countdown::new(0);
         t.adjust(-10);
         assert_eq!(t.duration_secs, 0);
         t.adjust(100 * 3600);
-        assert_eq!(t.edit_text(), "9:59:59");
+        assert_eq!(t.edit_text(), "09:59:59");
         assert_eq!(t.edit_text().len(), EDIT_STEPS.len());
     }
 }
+
+
+
+
